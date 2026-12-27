@@ -1,6 +1,7 @@
 # ─── Common ───────────────────────────────────────────────────────────────────
 variable "aws_region" {
-  type = string
+  type    = string
+  default = "us-east-1"
 }
 
 variable "common_tags" {
@@ -34,8 +35,9 @@ variable "kb_s3_bucket_name_prefix" {
 }
 
 variable "bedrock_knowledgebase_bucket" {
-  description = "The name of the S3 bucket used as the KB data source."
+  description = "Key into the buckets map that holds the KB data source bucket."
   type        = string
+  default     = "bedrock_knowledgebase_bucket"
 }
 
 # ─── Bedrock Knowledge Base ───────────────────────────────────────────────────
