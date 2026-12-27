@@ -41,6 +41,7 @@ jobs:
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.12.0"
+          terraform_wrapper: false
 
       # fmt is a pure shell call — does not go through the Node wrapper shim.
       # -check exits non-zero if any file needs reformatting (fails the step).
