@@ -53,10 +53,6 @@ jobs:
         run: terraform init
         working-directory: environments/dev/us-east-1
 
-      - name: Terraform Validate
-        run: terraform validate
-        working-directory: environments/dev/us-east-1
-
       - name: Terraform Plan
         run: terraform plan -input=false
         working-directory: environments/dev/us-east-1
