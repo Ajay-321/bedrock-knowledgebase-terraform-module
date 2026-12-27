@@ -37,7 +37,7 @@ vpc_endpoints_enabled = true
 
 lambda_vpc_id           = "vpc-0abc123456789"                  # replace with your VPC ID
 vpc_endpoint_vpc_cidr   = "10.0.0.0/16"                        # replace with your VPC CIDR
-vpc_endpoint_subnet_ids = ["subnet-0aaa111", "subnet-0bbb222"] # private subnets, one per AZ
+vpc_endpoint_subnet_ids = ["subnet-0c256d3841d8a43fb", "subnet-0a4f96bb8153913c3"] # private subnets, one per AZ
 
 # General interface endpoints (port 443 open to VPC CIDR)
 vpc_endpoint_interface_services = ["ssm", "kms", "sqs", "logs", "monitoring", "secretsmanager", "ecr.api", "ecr.dkr", "xray", "execute-api"]
