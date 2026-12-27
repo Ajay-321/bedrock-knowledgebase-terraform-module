@@ -19,7 +19,6 @@ permissions:
   id-token: write
   contents: read
 
-
 jobs:
   Terraform:
     runs-on: self-hosted
@@ -37,23 +36,33 @@ jobs:
         with:
           role-to-assume: ${{ secrets.Actions_IAM_Role_Arn }}
           aws-region: us-east-1
-  
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v1
+        uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: 1.12.0
+          terraform_version: "1.12.0"
 
-      - name: Terraform Format
+      # fmt is a pure shell call — does not go through the Node wrapper shim.
+      # -check exits non-zero if any file needs reformatting (fails the step).
+      # -diff prints the diff so you can see exactly what needs fixing.
+      - name: Terraform Format Check
         run: terraform fmt -recursive -check -diff -write=false .
 
       - name: Terraform Init
-        run: |
-          cd environments/dev/us-east-1 && terraform init
+        run: terraform init
+        working-directory: environments/dev/us-east-1
+
+      - name: Terraform Validate
+        run: terraform validate
+        working-directory: environments/dev/us-east-1
 
       - name: Terraform Plan
-        run: cd environments/dev/us-east-1 && terraform plan -input=false 
+        run: terraform plan -input=false
+        working-directory: environments/dev/us-east-1
 
       - name: Terraform Apply
-        if: ((github.ref == 'refs/heads/main' && github.event_name == 'push')||(github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.event.inputs.tf_apply == 'true'))
-        run: cd environments/dev/us-east-1 && terraform apply -auto-approve -input=false
+        if: >
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.inputs.tf_apply == 'true')
+        run: terraform apply -auto-approve -input=false
+        working-directory: environments/dev/us-east-1
