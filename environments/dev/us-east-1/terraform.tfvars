@@ -35,7 +35,7 @@ project_prefix         = "myapp-dev"
 # ─── VPC Endpoints ────────────────────────────────────────────────────────────
 vpc_endpoints_enabled = true
 
-lambda_vpc_id           = "vpc-0abc123456789"                  # replace with your VPC ID
+lambda_vpc_id           = "vpc-0e16693753294c783"                  # replace with your VPC ID
 vpc_endpoint_vpc_cidr   = "10.0.0.0/16"                        # replace with your VPC CIDR
 vpc_endpoint_subnet_ids = ["subnet-0c256d3841d8a43fb", "subnet-0a4f96bb8153913c3"] # private subnets, one per AZ
 
