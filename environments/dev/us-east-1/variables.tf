@@ -1,3 +1,44 @@
+# ─── Common ───────────────────────────────────────────────────────────────────
+variable "aws_region" {
+  type = string
+}
+
+variable "common_tags" {
+  type        = map(string)
+  default     = {}
+  description = "Common tags to apply to all AWS resources"
+}
+
+# ─── KMS ──────────────────────────────────────────────────────────────────────
+variable "kms_key_id" {
+  type        = string
+  description = "Custom KMS Key Id for encryption"
+  default     = ""
+}
+
+# ─── S3 ───────────────────────────────────────────────────────────────────────
+variable "buckets" {
+  description = "Map of S3 buckets"
+  type = map(object({
+    bucket_name = string
+    versioning  = optional(bool, false)
+    use_kms     = optional(bool, false)
+    tags        = optional(map(string), {})
+  }))
+}
+
+variable "kb_s3_bucket_name_prefix" {
+  description = "Name prefix used to locate the Knowledge Base S3 bucket in the s3_objects module."
+  type        = string
+  default     = ""
+}
+
+variable "bedrock_knowledgebase_bucket" {
+  description = "The name of the S3 bucket used as the KB data source."
+  type        = string
+}
+
+# ─── Bedrock Knowledge Base ───────────────────────────────────────────────────
 variable "kb_model_id" {
   description = "The ID of the foundational model used by the knowledge base."
   type        = string
@@ -8,11 +49,6 @@ variable "kb_name" {
   description = "The knowledge base name."
   type        = string
   default     = "resourceKB"
-}
-
-variable "bedrock_knowledgebase_bucket" {
-  description = "The name prefix of the S3 bucket for the data source of the knowledge base."
-  type        = string
 }
 
 variable "kb_oss_collection_name" {
@@ -27,65 +63,24 @@ variable "vector_dimension" {
   default     = 1024
 }
 
+variable "vector_index_name" {
+  type        = string
+  description = "OpenSearch Serverless index name for the Bedrock Knowledge Base."
+}
+
+variable "bedrock_iam_role_name" {
+  type        = string
+  description = "IAM role name with Bedrock and OpenSearch Serverless access."
+}
+
 variable "chunking_strategy" {
   type        = string
-  description = "Chunking strategy to use (DEFAULT, FIXED_SIZE, HIERARCHICAL, SEMANTIC)"
+  description = "Chunking strategy to use (DEFAULT, FIXED_SIZE, HIERARCHICAL, SEMANTIC, NONE)"
   default     = "FIXED_SIZE"
   validation {
     condition     = contains(["DEFAULT", "FIXED_SIZE", "HIERARCHICAL", "SEMANTIC", "NONE"], var.chunking_strategy)
     error_message = "Chunking strategy must be one of: DEFAULT, FIXED_SIZE, HIERARCHICAL, SEMANTIC, NONE"
   }
-}
-
-# Fixed Size Chunking Variables
-variable "fixed_size_max_tokens" {
-  type        = number
-  description = "Maximum number of tokens for fixed-size chunking"
-  default     = 1000
-}
-
-variable "fixed_size_overlap_percentage" {
-  type        = number
-  description = "Percentage of overlap between chunks"
-  default     = 20
-}
-
-# Hierarchical Chunking Variables
-variable "hierarchical_overlap_tokens" {
-  type        = number
-  description = "Number of tokens to overlap in hierarchical chunking"
-  default     = 70
-}
-
-variable "hierarchical_parent_max_tokens" {
-  type        = number
-  description = "Maximum tokens for parent chunks"
-  default     = 1000
-}
-
-variable "hierarchical_child_max_tokens" {
-  type        = number
-  description = "Maximum tokens for child chunks"
-  default     = 500
-}
-
-# Semantic Chunking Variables
-variable "semantic_max_tokens" {
-  type        = number
-  description = "Maximum tokens for semantic chunking"
-  default     = 512
-}
-
-variable "semantic_buffer_size" {
-  type        = number
-  description = "Buffer size for semantic chunking"
-  default     = 1
-}
-
-variable "semantic_breakpoint_percentile_threshold" {
-  type        = number
-  description = "Breakpoint percentile threshold for semantic chunking"
-  default     = 75
 }
 
 variable "s3_folder_prefix" {
@@ -94,63 +89,122 @@ variable "s3_folder_prefix" {
   default     = ""
 }
 
-variable "common_tags" {
-  type        = map(string)
-  default     = {}
-  description = "Common tags to apply to all AWS resources"
+# Fixed Size Chunking
+variable "fixed_size_max_tokens" {
+  type    = number
+  default = 1000
 }
 
-variable "aws_region" {
-  type = string
+variable "fixed_size_overlap_percentage" {
+  type    = number
+  default = 20
 }
 
-variable "bedrock_iam_role_name" {
-  type        = string
-  description = "IAM Role Arn with Access of Bedrock and Opensearch Serverless"
+# Hierarchical Chunking
+variable "hierarchical_overlap_tokens" {
+  type    = number
+  default = 70
 }
 
-variable "vector_index_name" {
-  type        = string
-  description = "Opensearch Serverless Index Name for Bedrock Knowledgebase"
+variable "hierarchical_parent_max_tokens" {
+  type    = number
+  default = 1000
 }
 
-variable "kms_key_id" {
-  type        = string
-  description = "Custom KMS Key Id for encryption"
+variable "hierarchical_child_max_tokens" {
+  type    = number
+  default = 500
 }
 
-variable "gha_role_name" {
-  description = "Role Name of the GHA Role"
+# Semantic Chunking
+variable "semantic_max_tokens" {
+  type    = number
+  default = 512
+}
+
+variable "semantic_buffer_size" {
+  type    = number
+  default = 1
+}
+
+variable "semantic_breakpoint_percentile_threshold" {
+  type    = number
+  default = 75
+}
+
+variable "s3_objects_trigger" {
+  description = "Trigger value from S3 objects module to force ingestion job when files change."
   type        = string
   default     = ""
 }
 
-variable "s3_objects_trigger" {
-  description = "Trigger value from S3 objects module to force ingestion job when files change"
+variable "gha_role_name" {
+  description = "Role name of the GitHub Actions OIDC role."
   type        = string
+  default     = ""
 }
 
-variable "buckets" {
-  description = "Map of S3 buckets"
-  type = map(object({
-    bucket_name = string
-    versioning  = optional(bool, false)
-    use_kms     = optional(bool, false) # Simple flag
-    tags        = optional(map(string), {})
-  }))
-}
-
-variable "common_tags" {
-  type        = map(string)
-  default     = {}
-  description = "Common tags to apply to all AWS resources"
-}
-
-variable "aws_region" {
-  type = string
-}
-
-variable "kms_key_id" {
+variable "project_prefix" {
+  description = "Short prefix used in resource Name tags (e.g. 'myapp-dev')."
   type        = string
-  description = "Custom KMS Key Id for encryption"
+  default     = ""
+}
+
+# ─── VPC Endpoints ────────────────────────────────────────────────────────────
+variable "vpc_endpoints_enabled" {
+  description = "Set to true to create VPC endpoints for private connectivity."
+  type        = bool
+  default     = false
+}
+
+variable "lambda_vpc_id" {
+  description = "VPC ID where VPC endpoints and the OpenSearch private collection will be created."
+  type        = string
+  default     = ""
+}
+
+variable "vpc_endpoint_subnet_ids" {
+  description = "Private subnet IDs for Interface endpoint ENIs (one per AZ recommended)."
+  type        = list(string)
+  default     = []
+}
+
+variable "vpc_endpoint_vpc_cidr" {
+  description = "VPC CIDR block used for the general interface endpoint security group ingress rule."
+  type        = string
+  default     = ""
+}
+
+# General interface endpoints: ssm, kms, logs, monitoring, sqs, secretsmanager, ecr.api, ecr.dkr, etc.
+variable "vpc_endpoint_interface_services" {
+  description = "Service name suffixes for general Interface VPC endpoints. Full service name: com.amazonaws.<region>.<suffix>."
+  type        = set(string)
+  default     = []
+}
+
+# Bedrock-specific interface endpoints: bedrock, bedrock-runtime, bedrock-agent, etc.
+variable "vpc_endpoint_bedrock_services" {
+  description = "Service name suffixes for Bedrock Interface VPC endpoints. Full service name: com.amazonaws.<region>.<suffix>."
+  type        = set(string)
+  default     = ["bedrock", "bedrock-runtime", "bedrock-agent", "bedrock-agent-runtime"]
+}
+
+variable "enable_s3_gateway_endpoint" {
+  description = "Create a Gateway VPC endpoint for S3."
+  type        = bool
+  default     = true
+}
+
+variable "enable_dynamodb_gateway_endpoint" {
+  description = "Create a Gateway VPC endpoint for DynamoDB."
+  type        = bool
+  default     = true
+}
+
+# Optional — only needed when a known compute SG should be the sole source for
+# Bedrock/AOSS endpoint ingress. Leave empty for a KB-only deployment.
+variable "compute_security_group_id" {
+  description = "Optional security group ID of the compute resource (Lambda, ECS task) that calls Bedrock. When set, the Bedrock endpoint SG restricts ingress to this SG. When empty, falls back to VPC CIDR ingress."
+  type        = string
+  default     = ""
 }
