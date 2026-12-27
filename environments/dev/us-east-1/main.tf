@@ -33,8 +33,8 @@ module "s3_object" {
 
 # ─── IAM Role for Bedrock KB ──────────────────────────────────────────────────
 module "iam" {
-  source      = "../../../modules/iam"
-  role_name   = var.bedrock_iam_role_name
+  source        = "../../../modules/iam"
+  role_name     = var.bedrock_iam_role_name
   s3_bucket_arn = module.s3_bucket.bucket_arns[var.bedrock_knowledgebase_bucket]
   kms_key_arn   = module.kms_key.key_arn
 
