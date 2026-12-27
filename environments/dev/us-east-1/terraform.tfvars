@@ -39,15 +39,15 @@ lambda_vpc_id           = "vpc-0e16693753294c783"
 vpc_endpoint_vpc_cidr   = "10.0.0.0/16"
 vpc_endpoint_subnet_ids = ["subnet-0c256d3841d8a43fb", "subnet-0a4f96bb8153913c3"]
 
-# General interface endpoints (port 443 open to VPC CIDR)
-vpc_endpoint_interface_services = ["ssm", "kms", "sqs", "logs", "monitoring", "secretsmanager", "ecr.api", "ecr.dkr", "xray", "execute-api"]
+# General interface endpoints — empty for now, add others when required
+vpc_endpoint_interface_services = []
 
-# Bedrock interface endpoints (ingress restricted to compute SG or VPC CIDR)
+# Bedrock interface endpoints
 vpc_endpoint_bedrock_services = ["bedrock", "bedrock-runtime", "bedrock-agent", "bedrock-agent-runtime", "bedrock-agentcore"]
 
 # Optional: set to your Lambda/ECS task SG to restrict Bedrock endpoint ingress
 # to that SG only. Leave empty ("") for KB-only deployments — falls back to VPC CIDR.
 compute_security_group_id = ""
 
-enable_s3_gateway_endpoint       = true
-enable_dynamodb_gateway_endpoint = true
+enable_s3_gateway_endpoint       = false
+enable_dynamodb_gateway_endpoint = false
