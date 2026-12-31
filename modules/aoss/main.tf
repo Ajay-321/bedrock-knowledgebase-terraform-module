@@ -18,7 +18,12 @@ resource "aws_opensearchserverless_security_policy" "encryption" {
 
 # ─── Network policy ───────────────────────────────────────────────────────────
 # Public access: AllowFromPublic = true.
-# Private access: AllowFromPublic = false + SourceVPCEs when vpc_endpoint_id is set.
+# Private access: AllowFromPublic = false + SourceVPCEs for workloads inside
+# the VPC + SourceServices = ["bedrock.amazonaws.com"] so Bedrock's managed
+# service backend can reach the collection to run ingestion and retrieval jobs.
+# Without SourceServices, Bedrock gets 401 on CreateKnowledgeBase because its
+# control plane runs outside the VPC and cannot use the VPC endpoint.
+# Ref: https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-network.html
 resource "aws_opensearchserverless_security_policy" "network" {
   name = var.collection_name
   type = "network"
@@ -28,16 +33,15 @@ resource "aws_opensearchserverless_security_policy" "network" {
       { ResourceType = "dashboard", Resource = ["collection/${var.collection_name}"] }
     ]
     AllowFromPublic = true
-    }]) : jsonencode([merge(
-    {
-      Rules = [
-        { ResourceType = "collection", Resource = ["collection/${var.collection_name}"] },
-        { ResourceType = "dashboard", Resource = ["collection/${var.collection_name}"] }
-      ]
-      AllowFromPublic = false
-    },
-    length(trimspace(var.vpc_endpoint_id)) > 0 ? { SourceVPCEs = [trimspace(var.vpc_endpoint_id)] } : {}
-  )])
+    }]) : jsonencode([{
+    Rules = [
+      { ResourceType = "collection", Resource = ["collection/${var.collection_name}"] },
+      { ResourceType = "dashboard", Resource = ["collection/${var.collection_name}"] }
+    ]
+    AllowFromPublic = false
+    SourceVPCEs     = length(trimspace(var.vpc_endpoint_id)) > 0 ? [trimspace(var.vpc_endpoint_id)] : []
+    SourceServices  = ["bedrock.amazonaws.com"]
+  }])
 }
 
 # ─── Data access policy — grants all KB roles access to the shared collection ─

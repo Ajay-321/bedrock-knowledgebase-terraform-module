@@ -50,8 +50,8 @@ bedrock_knowledge_bases = {
 }
 
 # ─── AOSS ─────────────────────────────────────────────────────────────────────
-# false = private/VPC mode (requires vpc_endpoints_enabled = true)
-# true  = public access (use only for testing without VPC endpoints)
+# false = private collection. Bedrock accesses it via SourceServices in the
+# network policy. VPC workloads access it via the AOSS data-plane VPC endpoint.
 aoss_allow_public = false
 
 # ─── VPC Endpoints ────────────────────────────────────────────────────────────

@@ -73,7 +73,7 @@ variable "bedrock_knowledge_bases" {
 
 # ─── AOSS ─────────────────────────────────────────────────────────────────────
 variable "aoss_allow_public" {
-  description = "Allow public network access to AOSS collections. Set to false when vpc_endpoints_enabled = true to enforce private-only access."
+  description = "Set to false (recommended) to keep the AOSS collection private. Bedrock accesses it via SourceServices in the network policy. VPC workloads access it via the AOSS data-plane VPC endpoint. Set to true only for testing without VPC endpoints."
   type        = bool
   default     = false
 }
