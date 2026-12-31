@@ -55,6 +55,29 @@ module "vpc_endpoints" {
   common_tags = var.common_tags
 }
 
+# ─── TEMPORARY — restores the old module.aoss provider so Terraform can ───────
+# destroy the orphaned opensearch_index.this["kb"] still in state.
+# This block will be removed once the apply completes and state is clean.
+module "aoss" {
+  source = "../../../modules/aoss"
+
+  collection_name       = var.bedrock_knowledge_bases["kb"].aoss_collection_name
+  kms_key_arn           = module.kms_key.key_arn
+  aws_region            = var.aws_region
+  allow_public          = var.aoss_allow_public
+  vpc_endpoint_id       = local.aoss_vpce_id
+  additional_principals = var.bedrock_knowledge_bases["kb"].additional_principals
+  common_tags           = var.common_tags
+
+  indexes = {
+    kb = {
+      vector_index_name = var.bedrock_knowledge_bases["kb"].vector_index_name
+      vector_dimension  = var.bedrock_knowledge_bases["kb"].vector_dimension
+      kb_role_arn       = "arn:aws:iam::689351349581:role/${var.bedrock_knowledge_bases["kb"].bedrock_iam_role_name}"
+    }
+  }
+}
+
 # ─── COMMENTED OUT — pending clean destroy of orphaned state ──────────────────
 # The resources below were previously deployed under different module addresses
 # (module.aoss, module.iam, module.bedrock_kb). Apply this file as-is first to
