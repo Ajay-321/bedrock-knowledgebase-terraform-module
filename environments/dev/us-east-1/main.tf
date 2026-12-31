@@ -97,10 +97,6 @@ module "vpc_endpoints" {
 module "aoss_kb" {
   source = "../../../modules/aoss"
 
-  providers = {
-    opensearch.this = opensearch.kb
-  }
-
   collection_name = var.bedrock_knowledge_bases["kb"].aoss_collection_name
   kms_key_arn     = module.kms_key.key_arn
   aws_region      = var.aws_region

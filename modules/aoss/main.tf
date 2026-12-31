@@ -88,8 +88,6 @@ resource "aws_opensearchserverless_collection" "this" {
 resource "opensearch_index" "this" {
   for_each = var.indexes
 
-  provider = opensearch.this
-
   name                           = each.value.vector_index_name
   number_of_shards               = "2"
   number_of_replicas             = "0"
