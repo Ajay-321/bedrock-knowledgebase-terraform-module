@@ -5,8 +5,7 @@ locals {
   # Build the AOSS collection ARN map so bedrock_kb can reference each
   # collection by its knowledge base key without a circular dependency.
   aoss_collection_arns = {
-    for key in keys(var.bedrock_knowledge_bases) :
-    key => module.aoss[key].collection_arn
+    kb = module.aoss_kb.collection_arn
   }
 }
 
@@ -32,31 +31,26 @@ module "s3_bucket" {
 # ─── S3 Objects (KB documents) ────────────────────────────────────────────────
 # Uploads every file from bedrock_knowledgebase_docs/ at the repo root into
 # the KB bucket under the configured prefix.
-# docs_hash changes whenever any file is added, removed, or modified.
 module "s3_object" {
   source = "../../../modules/s3_object"
 
-  bedrock_knowledgebase_bucket = module.s3_bucket.bucket_ids[keys(var.bedrock_knowledge_bases)[0] != "" ? var.bedrock_knowledge_bases[keys(var.bedrock_knowledge_bases)[0]].s3_bucket_key : "bedrock_knowledgebase_bucket"]
-  s3_prefix                    = var.bedrock_knowledge_bases[keys(var.bedrock_knowledge_bases)[0]].s3_folder_prefix
+  bedrock_knowledgebase_bucket = module.s3_bucket.bucket_ids[var.bedrock_knowledge_bases["kb"].s3_bucket_key]
+  s3_prefix                    = var.bedrock_knowledge_bases["kb"].s3_folder_prefix
 
   depends_on = [module.s3_bucket]
 }
 
-# ─── IAM Role for each Bedrock KB ─────────────────────────────────────────────
-# One role per KB entry. The collection ARN is passed as null on first apply
-# to break the circular dependency (role → collection → role).
-# The bedrock_kb module tightens it to the real collection ARN via inline policy.
-module "iam" {
-  for_each = var.bedrock_knowledge_bases
-
+# ─── IAM Role — KB ────────────────────────────────────────────────────────────
+module "iam_kb" {
   source        = "../../../modules/iam"
-  role_name     = each.value.bedrock_iam_role_name
-  s3_bucket_arn = module.s3_bucket.bucket_arns[each.value.s3_bucket_key]
+  role_name     = var.bedrock_knowledge_bases["kb"].bedrock_iam_role_name
+  s3_bucket_arn = module.s3_bucket.bucket_arns[var.bedrock_knowledge_bases["kb"].s3_bucket_key]
   kms_key_arn   = module.kms_key.key_arn
 
-  # null → wildcard ARN inside the module to avoid the circular dependency.
+  # null → wildcard ARN inside the module to avoid the circular dependency
+  # (role ARN needed to create collection, collection ARN needed to scope role).
   opensearch_collection_arn = null
-  embedding_model_arn       = "arn:aws:bedrock:${var.aws_region}::foundation-model/${each.value.kb_model_id}"
+  embedding_model_arn       = "arn:aws:bedrock:${var.aws_region}::foundation-model/${var.bedrock_knowledge_bases["kb"].kb_model_id}"
   tags                      = var.common_tags
 }
 
@@ -87,47 +81,46 @@ module "vpc_endpoints" {
   common_tags = var.common_tags
 }
 
-# ─── OpenSearch Serverless Collections ────────────────────────────────────────
-# One dedicated collection + KNN index per KB entry.
+# ─── AOSS Collection — KB ─────────────────────────────────────────────────────
+# Each KB gets its own dedicated collection + index.
+# Provider blocks cannot use for_each, so one named module call per KB is
+# required (same pattern as the reference implementation).
+# The aliased opensearch provider is passed in via the providers argument so
+# the module does not own any provider configuration itself — this is what
+# allows future for_each usage if Terraform lifts the restriction.
 #
-# We cannot use for_each on this module because the aoss module owns a
-# provider "opensearch" block — Terraform forbids for_each on modules with
-# provider configurations. Each collection is therefore a separate module
-# call, driven by for_each at the resource level inside the module.
-#
-# additional_principals always includes:
-#   1. local.caller_role_arn — the Terraform runner's IAM role (ec2-demo-role),
-#      needed so the opensearch provider can authenticate to AOSS during apply
-#      to create the KNN index.
-#   2. each.value.additional_principals — any extra roles/users from tfvars
-#      (SageMaker roles, IAM users, CI pipeline roles, etc.).
-module "aoss" {
-  for_each = var.bedrock_knowledge_bases
-  source   = "../../../modules/aoss"
+# additional_principals must list every IAM identity that needs direct index
+# access beyond the KB service role (which is wired via the indexes map):
+#   - The Terraform runner role (ec2-demo-role) so the opensearch provider can
+#     authenticate to AOSS during apply to create the KNN index.
+#   - Any SageMaker roles, IAM users, or CI pipeline roles from tfvars.
+module "aoss_kb" {
+  source = "../../../modules/aoss"
 
-  collection_name = each.value.aoss_collection_name
+  providers = {
+    opensearch.this = opensearch.kb
+  }
+
+  collection_name = var.bedrock_knowledge_bases["kb"].aoss_collection_name
   kms_key_arn     = module.kms_key.key_arn
   aws_region      = var.aws_region
 
-  # aoss_allow_public = false enforces private/VPC-only access.
-  # vpc_endpoint_id wires the AOSS data-plane endpoint into the network policy.
   allow_public    = var.aoss_allow_public
   vpc_endpoint_id = local.aoss_vpce_id
 
   indexes = {
-    (each.key) = {
-      vector_index_name = each.value.vector_index_name
-      vector_dimension  = each.value.vector_dimension
-      kb_role_arn       = module.iam[each.key].role_arn
+    kb = {
+      vector_index_name = var.bedrock_knowledge_bases["kb"].vector_index_name
+      vector_dimension  = var.bedrock_knowledge_bases["kb"].vector_dimension
+      kb_role_arn       = module.iam_kb.role_arn
     }
   }
 
-  additional_principals = each.value.additional_principals
-
-  common_tags = var.common_tags
+  additional_principals = var.bedrock_knowledge_bases["kb"].additional_principals
+  common_tags           = var.common_tags
 }
 
-# ─── Bedrock Knowledge Bases ──────────────────────────────────────────────────
+# ─── Bedrock Knowledge Base ───────────────────────────────────────────────────
 module "bedrock_kb" {
   source = "../../../modules/bedrock_kb"
 
@@ -137,7 +130,7 @@ module "bedrock_kb" {
       kb_model_id       = kb.kb_model_id
       collection_arn    = local.aoss_collection_arns[key]
       vector_index_name = kb.vector_index_name
-      kb_role_arn       = module.iam[key].role_arn
+      kb_role_arn       = module.iam_kb.role_arn
       s3_bucket_arn     = module.s3_bucket.bucket_arns[kb.s3_bucket_key]
       s3_folder_prefix  = kb.s3_folder_prefix
       chunking_strategy = kb.chunking_strategy
@@ -157,5 +150,5 @@ module "bedrock_kb" {
 
   common_tags = var.common_tags
 
-  depends_on = [module.aoss]
+  depends_on = [module.aoss_kb]
 }
