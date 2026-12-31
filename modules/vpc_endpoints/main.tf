@@ -13,7 +13,7 @@ data "aws_route_tables" "private" {
 }
 
 locals {
-  region          = data.aws_region.this.id
+  region          = data.aws_region.this.region
   route_table_ids = tolist(data.aws_route_tables.private.ids)
 }
 
