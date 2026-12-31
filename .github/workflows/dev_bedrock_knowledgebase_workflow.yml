@@ -61,6 +61,26 @@ jobs:
         env:
           TF_LOG: WARN
 
+      - name: Remove orphaned AOSS state entries
+        run: |
+          for addr in \
+            'module.aoss.opensearch_index.this["kb"]' \
+            'module.aoss.aws_opensearchserverless_collection.this' \
+            'module.aoss.aws_opensearchserverless_security_policy.encryption' \
+            'module.aoss.aws_opensearchserverless_security_policy.network' \
+            'module.aoss.aws_opensearchserverless_access_policy.this' \
+            'module.aoss.time_sleep.wait_for_policies' \
+            'module.aoss.time_sleep.wait_for_index' \
+            'module.aoss.aws_opensearchserverless_vpc_endpoint.aoss'; do
+            if terraform state list "$addr" 2>/dev/null | grep -q "$addr"; then
+              echo "Removing orphaned state: $addr"
+              terraform state rm "$addr"
+            else
+              echo "Not in state (skip): $addr"
+            fi
+          done
+        working-directory: environments/dev/us-east-1
+
       - name: Terraform Plan
         run: terraform plan -input=false -parallelism=10
         working-directory: environments/dev/us-east-1
