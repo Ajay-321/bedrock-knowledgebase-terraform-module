@@ -27,6 +27,16 @@ resource "aws_iam_role_policy" "aoss_access" {
   })
 }
 
+# ─── Wait for IAM policy propagation ─────────────────────────────────────────
+# Bedrock validates the AOSS collection immediately on CreateKnowledgeBase.
+# IAM policy changes take up to 10–15 seconds to propagate globally.
+# Without this wait, Bedrock hits the AOSS endpoint before the inline policy
+# is consistent and returns 401.
+resource "time_sleep" "wait_for_iam" {
+  create_duration = "20s"
+  depends_on      = [aws_iam_role_policy.aoss_access]
+}
+
 # ─── Bedrock Knowledge Base (one per entry in the map) ───────────────────────
 resource "aws_bedrockagent_knowledge_base" "this" {
   for_each = var.knowledge_bases
@@ -55,7 +65,7 @@ resource "aws_bedrockagent_knowledge_base" "this" {
   }
 
   tags       = var.common_tags
-  depends_on = [aws_iam_role_policy.aoss_access]
+  depends_on = [time_sleep.wait_for_iam]
 
   lifecycle {
     ignore_changes = [knowledge_base_configuration, storage_configuration]
