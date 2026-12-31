@@ -20,6 +20,15 @@ resource "aws_kms_key" "this" {
         Resource = "*"
       },
       {
+        Sid    = "Allow caller identity to administer the key"
+        Effect = "Allow"
+        Principal = {
+          AWS = data.aws_caller_identity.current.arn
+        }
+        Action   = "kms:*"
+        Resource = "*"
+      },
+      {
         Sid    = "Allow Bedrock to use the key"
         Effect = "Allow"
         Principal = {

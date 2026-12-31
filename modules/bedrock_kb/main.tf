@@ -3,7 +3,7 @@ data "aws_partition" "this" {}
 data "aws_region" "this" {}
 
 locals {
-  region    = data.aws_region.this.id
+  region    = data.aws_region.this.name
   partition = data.aws_partition.this.partition
 }
 
