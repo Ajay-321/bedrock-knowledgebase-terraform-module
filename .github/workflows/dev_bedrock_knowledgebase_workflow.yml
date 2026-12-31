@@ -61,20 +61,6 @@ jobs:
         env:
           TF_LOG: WARN
 
-      - name: Remove orphaned AOSS state entries
-        run: |
-          # Use -state flag form to avoid shell quoting issues with ["key"] addresses.
-          # terraform state rm exits 0 if the address is removed, 1 if not found — ignore errors.
-          terraform state rm 'module.aoss.opensearch_index.this["kb"]' || true
-          terraform state rm 'module.aoss.aws_opensearchserverless_collection.this' || true
-          terraform state rm 'module.aoss.aws_opensearchserverless_security_policy.encryption' || true
-          terraform state rm 'module.aoss.aws_opensearchserverless_security_policy.network' || true
-          terraform state rm 'module.aoss.aws_opensearchserverless_access_policy.this' || true
-          terraform state rm 'module.aoss.time_sleep.wait_for_policies' || true
-          terraform state rm 'module.aoss.time_sleep.wait_for_index' || true
-          terraform state rm 'module.aoss.aws_opensearchserverless_vpc_endpoint.aoss' || true
-        working-directory: environments/dev/us-east-1
-
       - name: Terraform Plan
         run: terraform plan -input=false -parallelism=10
         working-directory: environments/dev/us-east-1
