@@ -68,17 +68,6 @@ jobs:
           TF_LOG: WARN
           GRPC_GO_LOG_VERBOSITY_LEVEL: "0"
 
-      - name: Import orphaned AOSS policies
-        if: >
-          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.inputs.tf_apply == 'true')
-        run: |
-          terraform import 'module.aoss_kb.aws_opensearchserverless_security_policy.encryption' 'dev-bedrock-kb-coll/encryption' || true
-          terraform import 'module.aoss_kb.aws_opensearchserverless_security_policy.network' 'dev-bedrock-kb-coll/network' || true
-          terraform import 'module.aoss_kb.aws_opensearchserverless_access_policy.this' 'dev-bedrock-kb-coll/data' || true
-          terraform import 'module.aoss_kb.aws_opensearchserverless_collection.this' 'dev-bedrock-kb-coll' || true
-        working-directory: environments/dev/us-east-1
-
       - name: Terraform Apply
         if: >
           (github.event_name == 'push' && github.ref == 'refs/heads/main') ||

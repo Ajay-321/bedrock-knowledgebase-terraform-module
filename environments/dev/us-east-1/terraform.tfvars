@@ -40,9 +40,11 @@ bedrock_knowledge_bases = {
 
     # Add the EC2 runner role so it can create the KNN index via the
     # opensearch provider during terraform apply.
-    # Also add any other roles/users that need direct AOSS index access.
+    # Add the Bedrock KB service role so Bedrock can validate the collection
+    # during KB creation — without this, CreateKnowledgeBase returns 401.
     additional_principals = [
       "arn:aws:iam::689351349581:role/ec2-demo-role",
+      "arn:aws:iam::689351349581:role/Development-BedrockExecutionRole",
     ]
   }
 }
