@@ -4,6 +4,10 @@ locals {
   aoss_vpce_id = var.vpc_endpoints_enabled ? module.vpc_endpoints[0].aoss_endpoint_id : ""
 }
 
+# Used to pass the Terraform runner identity into the AOSS data access policy
+# so it can create the KNN index during apply.
+data "aws_caller_identity" "current" {}
+
 # ─── KMS Key ──────────────────────────────────────────────────────────────────
 module "kms_key" {
   source                  = "../../../modules/kms"
@@ -24,11 +28,16 @@ module "s3_bucket" {
 }
 
 # ─── S3 Objects (KB documents) ────────────────────────────────────────────────
-# Uploads documents from the local bedrock_knowledgebase_docs/ directory to S3.
+# Uploads every file from bedrock_knowledgebase_docs/ at the repo root into
+# the KB bucket under the input/ prefix. The docs_hash output changes whenever
+# any file changes — wire it into bedrock_kb to force re-ingestion on updates.
 module "s3_object" {
-  source                       = "../../../modules/s3_object"
+  source = "../../../modules/s3_object"
+
   bedrock_knowledgebase_bucket = module.s3_bucket.bucket_ids[var.bedrock_knowledgebase_bucket]
-  depends_on                   = [module.s3_bucket]
+  s3_prefix                    = var.s3_folder_prefix != "" ? var.s3_folder_prefix : "input"
+
+  depends_on = [module.s3_bucket]
 }
 
 # ─── IAM Role for Bedrock KB ──────────────────────────────────────────────────
@@ -95,7 +104,10 @@ module "aoss" {
     }
   }
 
-  additional_principals = []
+  # Pass the Terraform runner ARN so it can create the KNN index via the
+  # opensearch provider during apply. The KB role is already included via
+  # the indexes map — additional_principals covers the runner identity only.
+  additional_principals = [data.aws_caller_identity.current.arn]
   common_tags           = var.common_tags
 }
 
