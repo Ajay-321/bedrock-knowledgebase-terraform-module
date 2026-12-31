@@ -31,14 +31,6 @@ resource "aws_kms_key" "this" {
           "kms:CreateGrant"
         ]
         Resource = "*"
-        Condition = {
-          StringEquals = {
-            "kms:ViaService" = [
-              "s3.${data.aws_region.current.name}.amazonaws.com",
-              "aoss.${data.aws_region.current.name}.amazonaws.com"
-            ]
-          }
-        }
       },
       {
         Sid    = "Allow OpenSearch Serverless to use the key"
