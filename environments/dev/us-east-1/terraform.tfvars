@@ -1,13 +1,10 @@
-aws_region = "us-east-1"
+aws_region     = "us-east-1"
+project_prefix = "myapp-dev"
 
 common_tags = {
   Environment = "Dev"
   Project     = "Agentic AI"
 }
-
-# ─── KMS ──────────────────────────────────────────────────────────────────────
-# kms_alias_name  = "dev-us-east-1-kms-key"
-# kms_description = "Key used for Encryption"
 
 # ─── S3 ───────────────────────────────────────────────────────────────────────
 buckets = {
@@ -18,19 +15,42 @@ buckets = {
   }
 }
 
-# Key into the buckets map above that holds the KB data source bucket.
-bedrock_knowledgebase_bucket = "bedrock_knowledgebase_bucket"
+# ─── Bedrock Knowledge Bases ──────────────────────────────────────────────────
+# Each entry creates: IAM role + AOSS collection + KNN index + Bedrock KB.
+#
+# additional_principals must include every IAM identity that needs direct
+# index access:
+#   - The Terraform runner role (ec2-demo-role) so the opensearch provider
+#     can authenticate to AOSS during apply to create the KNN index.
+#   - Any SageMaker roles, IAM users, or CI roles that query the index directly.
+#
+# The Bedrock KB service role (bedrock_iam_role_name) is added automatically
+# via the indexes map — do not duplicate it here.
+bedrock_knowledge_bases = {
+  "kb" = {
+    kb_name               = "dev-bedrock-knowledge-base"
+    kb_model_id           = "amazon.titan-embed-text-v2:0"
+    bedrock_iam_role_name = "Development-BedrockExecutionRole"
+    aoss_collection_name  = "dev-bedrock-kb-coll"
+    vector_index_name     = "dev-bedrock-knowledge-base-default-index"
+    vector_dimension      = 1024
+    chunking_strategy     = "DEFAULT"
+    s3_bucket_key         = "bedrock_knowledgebase_bucket"
+    s3_folder_prefix      = "input"
 
-# ─── Bedrock Knowledge Base ───────────────────────────────────────────────────
-vector_index_name      = "dev-bedrock-knowledge-base-default-index"
-kb_name                = "dev-bedrock-knowledge-base"
-chunking_strategy      = "DEFAULT"
-kb_model_id            = "amazon.titan-embed-text-v2:0"
-kb_oss_collection_name = "dev-bedrock-kb-coll"
-s3_folder_prefix       = "input"
-bedrock_iam_role_name  = "Development-BedrockExecutionRole"
-vector_dimension       = 1024
-project_prefix         = "myapp-dev"
+    # Add the EC2 runner role so it can create the KNN index via the
+    # opensearch provider during terraform apply.
+    # Also add any other roles/users that need direct AOSS index access.
+    additional_principals = [
+      "arn:aws:iam::689351349581:role/ec2-demo-role",
+    ]
+  }
+}
+
+# ─── AOSS ─────────────────────────────────────────────────────────────────────
+# false = private/VPC mode (requires vpc_endpoints_enabled = true)
+# true  = public access (use only for testing without VPC endpoints)
+aoss_allow_public = false
 
 # ─── VPC Endpoints ────────────────────────────────────────────────────────────
 vpc_endpoints_enabled = true
@@ -45,8 +65,8 @@ vpc_endpoint_interface_services = []
 # Bedrock interface endpoints
 vpc_endpoint_bedrock_services = ["bedrock", "bedrock-runtime", "bedrock-agent", "bedrock-agent-runtime", "bedrock-agentcore"]
 
-# Optional: set to your Lambda/ECS task SG to restrict Bedrock endpoint ingress
-# to that SG only. Leave empty ("") for KB-only deployments — falls back to VPC CIDR.
+# Leave empty for KB-only deployments — Bedrock endpoint SG falls back to VPC CIDR ingress.
+# Set to your Lambda/ECS SG ID to restrict Bedrock endpoint ingress to that SG only.
 compute_security_group_id = ""
 
 enable_s3_gateway_endpoint       = false

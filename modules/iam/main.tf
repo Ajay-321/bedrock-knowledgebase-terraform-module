@@ -4,7 +4,7 @@ data "aws_partition" "current" {}
 
 locals {
   # Use provided OpenSearch ARN or wildcard if not provided (to avoid circular dependency)
-  opensearch_arn = var.opensearch_collection_arn != null ? var.opensearch_collection_arn : "arn:aws:aoss:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:collection/*"
+  opensearch_arn = var.opensearch_collection_arn != null ? var.opensearch_collection_arn : "arn:aws:aoss:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:collection/*"
 }
 
 resource "aws_iam_role" "bedrock_kb" {
@@ -24,7 +24,7 @@ resource "aws_iam_role" "bedrock_kb" {
             "aws:SourceAccount" = data.aws_caller_identity.current.account_id
           }
           ArnLike = {
-            "aws:SourceArn" = "arn:${data.aws_partition.current.partition}:bedrock:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:knowledge-base/*"
+            "aws:SourceArn" = "arn:${data.aws_partition.current.partition}:bedrock:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:knowledge-base/*"
           }
         }
       }
@@ -80,8 +80,8 @@ resource "aws_iam_role_policy" "bedrock_kb" {
         Condition = {
           StringEquals = {
             "kms:ViaService" = [
-              "s3.${data.aws_region.current.name}.amazonaws.com",
-              "aoss.${data.aws_region.current.name}.amazonaws.com"
+              "s3.${data.aws_region.current.region}.amazonaws.com",
+              "aoss.${data.aws_region.current.region}.amazonaws.com"
             ]
           }
         }
